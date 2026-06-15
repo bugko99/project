@@ -1,0 +1,131 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CheckCircle, Clock, XCircle, Circle } from 'lucide-react';
+import { Card, CardContent } from './ui/card';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
+
+const MILESTONE_CONFIG = {
+  approved: { icon: CheckCircle, color: 'text-green-600', bgColor: 'bg-green-100' },
+  submitted: { icon: Clock, color: 'text-yellow-600', bgColor: 'bg-yellow-100' },
+  reviewing: { icon: Clock, color: 'text-blue-600', bgColor: 'bg-blue-100' },
+  rejected: { icon: XCircle, color: 'text-red-600', bgColor: 'bg-red-100' },
+  draft: { icon: Circle, color: 'text-gray-400', bgColor: 'bg-gray-100' },
+  upcoming: { icon: Circle, color: 'text-gray-300', bgColor: 'bg-gray-50' }
+};
+
+const STATUS_BADGE = {
+  pending: { label: 'รอพิจารณา', className: 'bg-yellow-100 text-yellow-700 hover:bg-yellow-100/80' },
+  approved: { label: 'อนุมัติแล้ว', className: 'bg-green-100 text-green-700 hover:bg-green-100/80' },
+  rejected: { label: 'ไม่อนุมัติ', className: 'bg-red-100 text-red-700 hover:bg-red-100/80' },
+  in_progress: { label: 'กำลังดำเนินการ', className: 'bg-blue-100 text-blue-700 hover:bg-blue-100/80' },
+  completed: { label: 'เสร็จสิ้น', className: 'bg-purple-100 text-purple-700 hover:bg-purple-100/80' },
+  waiting_for_collection: { label: 'รอรับเล่ม', className: 'bg-orange-100 text-orange-700 hover:bg-orange-100/80' },
+  collected: { label: 'รับเล่มแล้ว', className: 'bg-teal-100 text-teal-700 hover:bg-teal-100/80' }
+};
+
+export default function ProjectTimelineRow({ project, onViewDetails }) {
+  const navigate = useNavigate();
+  const statusBadge = STATUS_BADGE[project.status] || STATUS_BADGE.pending;
+  const fiscalYear = new Date(project.created_at).getFullYear() + 543;
+
+  // Statuses that indicate project has been approved
+  const isApproved = ['approved', 'in_progress', 'waiting_for_collection', 'collected', 'completed'].includes(project.status);
+
+  const renderMilestone = (period, label) => {
+    // Check if report exists for this period
+    const report = project.Reports?.find(r => r.period === period);
+    let status = 'upcoming';
+    
+    if (report) {
+      if (report.status === 'approved') status = 'approved';
+      else if (report.status === 'submitted') status = 'submitted';
+      else if (report.status === 'rejected') status = 'rejected';
+      else status = 'reviewing'; // or draft
+    } else {
+       // Logic to determine if it's current or upcoming could be added here
+       // For now, simple check based on previous reports
+    }
+
+    const config = MILESTONE_CONFIG[status] || MILESTONE_CONFIG.upcoming;
+    const Icon = config.icon;
+
+    return (
+      <div className="flex flex-col items-center">
+        <div className={`w-10 h-10 rounded-full ${config.bgColor} flex items-center justify-center mb-2`}>
+          <Icon className={`w-5 h-5 ${config.color}`} />
+        </div>
+        <span className="text-xs text-muted-foreground whitespace-nowrap">{label}</span>
+      </div>
+    );
+  };
+
+  return (
+    <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => onViewDetails && onViewDetails(project)}>
+      <CardContent className="p-6">
+        <div className="flex items-start gap-6">
+          {/* Project Info */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between mb-2">
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-semibold text-gray-900 truncate">
+                  {project.project_name}
+                </h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  ปีงบประมาณ {fiscalYear} • {project.funding_type === 'SF' ? 'SF' : 'FF'}
+                </p>
+              </div>
+              <Badge variant="secondary" className={`ml-4 ${statusBadge.className}`}>
+                {statusBadge.label}
+              </Badge>
+            </div>
+
+            {/* Timeline */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between relative">
+                {/* Progress Line */}
+                <div className="absolute top-5 left-5 right-5 h-0.5 bg-gray-200" />
+                
+                {/* Milestones */}
+                <div className="relative z-10 flex justify-between w-full">
+                  {renderMilestone('6', '6 เดือน')}
+                  {renderMilestone('12', '12 เดือน')}
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="mt-4 flex gap-2">
+              {isApproved && (
+                <Button 
+                  variant="outline" 
+                  className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/researcher/projects/${project.project_id}/report`);
+                  }}
+                >
+                  ส่งรายงาน
+                </Button>
+              )}
+              <Button 
+                variant="ghost" 
+                className="text-gray-600 hover:text-gray-900"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onViewDetails) {
+                    onViewDetails(project);
+                  } else {
+                    navigate(`/researcher/projects/${project.project_id}/report`);
+                  }
+                }}
+              >
+                ดูรายละเอียด
+              </Button>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
